@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Serverless SageMaker endpoint for one approved version of the fault classifier.
+
+# Serverless has no idle cost, which suits a prototype that is called a few times
+# a day. If an update fails, CloudFormation puts the previous version back.
+
+Parameters:
+  Project:
+    Type: String
+    Default: greenhouse-triage
+  ModelPackageVersion:
+    Type: String
+    AllowedPattern: '[1-9][0-9]*'
+    Description: Approved version number in the SageMaker Model Registry.
+  ModelVersion:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9][A-Za-z0-9._-]{0,62}'
+    Description: Build label stored inside the model archive.
+  ImageUri:
+    Type: String
+    AllowedPattern: '.+@sha256:[a-f0-9]{64}'
+    Description: Serving image, pinned by digest.
+  ModelDataUrl:
+    Type: String
+    AllowedPattern: 's3://.+/model\.tar\.gz'
+  MemoryMb:
+    Type: Number
+    Default: 2048
+    AllowedValues: [1024, 2048, 3072, 4096]
+  MaxConcurrency:
+    Type: Number
+    Default: 2
+
+Resources:
+  EndpointLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/sagemaker/Endpoints/${Project}'
+      RetentionInDays: 7
+  FaultModel:
+    Type: AWS::SageMaker::Model
+    Properties:
+      ExecutionRoleArn: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Project}-endpoint'
+      PrimaryContainer:
+        Image: !Ref ImageUri
+        ModelDataUrl: !Ref ModelDataUrl
+        Environment:
+          MODEL_PACKAGE_VERSION: !Ref ModelPackageVersion
+      Tags:
+        - {Key: ModelPackageVersion, Value: !Ref ModelPackageVersion}
+        - {Key: ModelVersion, Value: !Ref ModelVersion}
+  FaultEndpointConfig:
+    Type: AWS::SageMaker::EndpointConfig
+    Properties:
+      ProductionVariants:
+        - VariantName: live
+          ModelName: !GetAtt FaultModel.ModelName
+          InitialVariantWeight: 1
+          ServerlessConfig:
+            MemorySizeInMB: !Ref MemoryMb
+            MaxConcurrency: !Ref MaxConcurrency
+  FaultEndpoint:
+    Type: AWS::SageMaker::Endpoint
+    DependsOn: EndpointLogs
+    Properties:
+      EndpointName: !Ref Project
+      EndpointConfigName: !GetAtt FaultEndpointConfig.EndpointConfigName
+
+Outputs:
+  EndpointName:
+    Value: !GetAtt FaultEndpoint.EndpointName
+  ModelPackageVersion:
+    Value: !Ref ModelPackageVersion
+  ModelVersion:
+    Value: !Ref ModelVersion

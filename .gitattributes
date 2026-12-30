@@ -1,0 +1,5 @@
+# Shell scripts and container files must keep Unix line endings, also on Windows.
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.docx binary

@@ -1,0 +1,20 @@
+{
+  "siteId": "GH-031",
+  "zone": "C4",
+  "readings": {
+    "air_temp_c": 27.2,
+    "air_humidity_pct": 72.0,
+    "temp_above_setpoint_c": 0.4,
+    "vent_command_pct": 38.0,
+    "fan_current_pct_of_rated": 82.0,
+    "substrate_moisture_pct": 58.0,
+    "moisture_change_pct": 4.6,
+    "flow_pct_of_expected": 101.0,
+    "line_pressure_bar": 2.0,
+    "pump_current_pct_of_rated": 88.0,
+    "ec_error_ms_cm": 0.02,
+    "ph_error": -0.04,
+    "stuck_samples_pct": 2.0,
+    "missing_samples_pct": 0.8
+  }
+}

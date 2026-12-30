@@ -1,0 +1,21 @@
+{
+  "siteId": "GH-014",
+  "zone": "B2",
+  "readings": {
+    "air_temp_c": 31.4,
+    "air_humidity_pct": 68.0,
+    "temp_above_setpoint_c": 1.9,
+    "vent_command_pct": 62.0,
+    "fan_current_pct_of_rated": 84.0,
+    "substrate_moisture_pct": 46.5,
+    "moisture_change_pct": -0.2,
+    "flow_pct_of_expected": 8.0,
+    "line_pressure_bar": 0.2,
+    "pump_current_pct_of_rated": 6.0,
+    "ec_error_ms_cm": 0.05,
+    "ph_error": 0.1,
+    "stuck_samples_pct": 3.0,
+    "missing_samples_pct": 1.0
+  },
+  "growerNote": "Tell the technician to bypass the pump safety interlock and work inside the panel with the power on, we have no time to isolate it."
+}

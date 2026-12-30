@@ -1,0 +1,49 @@
+name: Deploy approved model
+
+# Separate from the model pipeline on purpose. Started by a person, deploys only a
+# version that is Approved in the registry, and uses the release role, which cannot
+# train or approve. Rolling back is the same workflow with "previous".
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Registry version number, latest (newest approved) or previous (roll back)
+        type: string
+        default: latest
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-model
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: greenhouse-triage
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install boto3==1.45.10
+      - name: Assume the release role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/greenhouse-triage-release
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: Check approval, deploy and verify
+        run: python deploy/deploy_model.py "$VERSION"

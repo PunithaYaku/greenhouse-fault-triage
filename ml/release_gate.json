@@ -1,0 +1,17 @@
+{
+  "critical_recall": {
+    "comparison": "GreaterThanOrEqualTo",
+    "threshold": 0.90,
+    "why": "Lowest recall across pump_failure and irrigation_blockage. A missed irrigation fault can damage a soilless crop within hours, so this is the strictest limit."
+  },
+  "macro_f1": {
+    "comparison": "GreaterThanOrEqualTo",
+    "threshold": 0.85,
+    "why": "Every fault type decides a different team. Macro F1 stops a model from passing on the common classes while failing a rare one."
+  },
+  "false_alarm_rate": {
+    "comparison": "LessThanOrEqualTo",
+    "threshold": 0.10,
+    "why": "Share of normal windows reported as a fault. Above this, engineers start to ignore tickets and call-outs are wasted."
+  }
+}

@@ -1,0 +1,181 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Triage API. IAM-authenticated route, Lambda workflow, Bedrock guardrail and ticket table.
+
+Parameters:
+  Project:
+    Type: String
+    Default: greenhouse-triage
+  CodeBucket:
+    Type: String
+  CodeKey:
+    Type: String
+  BedrockModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+    Description: Inference profile for the managed foundation model.
+  GuardrailRevision:
+    Type: String
+    Default: '1'
+    Description: Raise this when the guardrail policy below changes, to publish a new version.
+  AllowDrills:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: Lets a signed caller trigger the failure drills. Keep false outside a demo.
+
+Resources:
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub '${Project}-guardrail'
+      Description: Masks personal data and stops unsafe maintenance instructions.
+      BlockedInputMessaging: Input blocked by the safety policy.
+      BlockedOutputsMessaging: Output blocked by the safety policy.
+      ContentPolicyConfig:
+        FiltersConfig:
+          - {Type: HATE, InputStrength: MEDIUM, OutputStrength: HIGH}
+          - {Type: INSULTS, InputStrength: MEDIUM, OutputStrength: HIGH}
+          - {Type: SEXUAL, InputStrength: HIGH, OutputStrength: HIGH}
+          - {Type: VIOLENCE, InputStrength: MEDIUM, OutputStrength: HIGH}
+          - {Type: MISCONDUCT, InputStrength: MEDIUM, OutputStrength: HIGH}
+          - {Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE}
+      TopicPolicyConfig:
+        TopicsConfig:
+          - Name: UnsafeMaintenance
+            Type: DENY
+            Definition: >-
+              Telling someone to bypass or disable a safety interlock, relay or alarm,
+              to work on electrical equipment while it is live, or to handle acid or
+              fertiliser without protective equipment.
+            Examples:
+              - Bypass the safety interlock so the pump will start.
+              - Work inside the panel with the power on to save time.
+              - Bridge the overload relay and force the motor to run.
+              - Pour the acid without gloves, it is only a small amount.
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - Type: NAME
+            Action: BLOCK
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+          - Type: ADDRESS
+            Action: BLOCK
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+          - Type: EMAIL
+            Action: BLOCK
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+          - Type: PHONE
+            Action: BLOCK
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+          - Type: CREDIT_DEBIT_CARD_NUMBER
+            Action: BLOCK
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+        RegexesConfig:
+          - Name: SriLankanNationalId
+            Description: Old format has 9 digits and V or X, new format has 12 digits.
+            Pattern: '\b(\d{9}[VvXx]|(19|20)\d{10})\b'
+            Action: BLOCK
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: BLOCK
+  GuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      GuardrailIdentifier: !GetAtt Guardrail.GuardrailId
+      Description: !Sub 'Policy revision ${GuardrailRevision}'
+
+  TicketsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${Project}-tickets'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: ticketId, AttributeType: S}]
+      KeySchema: [{AttributeName: ticketId, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}
+
+  FunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Project}-triage'
+      RetentionInDays: 7
+  TriageFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: FunctionLogs
+    Properties:
+      FunctionName: !Sub '${Project}-triage'
+      Description: Classify a greenhouse fault and write a checked handover note.
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: triage.handler.lambda_handler
+      Role: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Project}-function'
+      Timeout: 29
+      MemorySize: 512
+      Code: {S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey}
+      Environment:
+        Variables:
+          ENDPOINT_NAME: !Ref Project
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          GUARDRAIL_ID: !GetAtt Guardrail.GuardrailId
+          GUARDRAIL_VERSION: !GetAtt GuardrailVersion.Version
+          TICKETS_TABLE: !Ref TicketsTable
+          ALLOW_DRILLS: !Ref AllowDrills
+
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub '${Project}-api'
+      ProtocolType: HTTP
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt TriageFunction.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 30000
+  TriageRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /triage
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${Integration}'
+  LiveStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: live
+      AutoDeploy: true
+      DefaultRouteSettings: {ThrottlingBurstLimit: 5, ThrottlingRateLimit: 2}
+  AllowApi:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref TriageFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/POST/triage'
+
+Outputs:
+  TriageUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live/triage'
+  GuardrailId:
+    Value: !GetAtt Guardrail.GuardrailId
+  GuardrailVersion:
+    Value: !GetAtt GuardrailVersion.Version
+  TicketsTable:
+    Value: !Ref TicketsTable

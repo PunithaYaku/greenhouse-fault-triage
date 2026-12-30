@@ -1,0 +1,62 @@
+name: Deploy triage app
+
+# Deploys the API, the workflow function, the Bedrock guardrail and the ticket table.
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'infra/triage-app.yaml', 'ml/schema.py']
+  workflow_dispatch:
+    inputs:
+      allow_drills:
+        description: Allow the failure drills used in the demo
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
+      guardrail_revision:
+        description: Raise after changing the guardrail policy
+        type: string
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-app
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: greenhouse-triage
+      ALLOW_DRILLS: ${{ inputs.allow_drills || 'false' }}
+      GUARDRAIL_REVISION: ${{ inputs.guardrail_revision || '1' }}
+      BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            ml/requirements.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Test the workflow, privacy and safety checks first
+        run: python -m pytest -q tests/test_triage_service.py tests/test_privacy_and_validation.py
+      - name: Assume the release role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/greenhouse-triage-release
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: Deploy and check from outside
+        run: python deploy/deploy_app.py --allow-drills "$ALLOW_DRILLS" --guardrail-revision "$GUARDRAIL_REVISION"

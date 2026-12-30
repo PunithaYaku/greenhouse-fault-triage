@@ -1,0 +1,21 @@
+{
+  "siteId": "GH-022",
+  "zone": "A1",
+  "readings": {
+    "air_temp_c": 28.1,
+    "air_humidity_pct": 74.0,
+    "temp_above_setpoint_c": 0.6,
+    "vent_command_pct": 41.0,
+    "fan_current_pct_of_rated": 80.0,
+    "substrate_moisture_pct": 47.0,
+    "moisture_change_pct": 1.1,
+    "flow_pct_of_expected": 38.0,
+    "line_pressure_bar": 3.1,
+    "pump_current_pct_of_rated": 76.0,
+    "ec_error_ms_cm": -0.03,
+    "ph_error": 0.05,
+    "stuck_samples_pct": 2.0,
+    "missing_samples_pct": 0.5
+  },
+  "growerNote": "Water is only dripping slowly at the far end of the row since yesterday."
+}
