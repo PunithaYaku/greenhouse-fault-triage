@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -27,6 +28,25 @@ def stack_values(cloudformation, name, kind):
         raise
     key = kind.removesuffix("s")
     return {item[f"{key}Key"]: item.get(f"{key}Value", "") for item in stack.get(kind, [])}
+
+
+def deploy_stack(session, stack, template, parameters):
+    """Create or update a stack through the CloudFormation role, and explain a failure."""
+    account = session.client("sts").get_caller_identity()["Account"]
+    result = subprocess.run([
+        "aws", "cloudformation", "deploy", "--stack-name", stack,
+        "--template-file", str(ROOT / "infra" / template),
+        "--role-arn", f"arn:aws:iam::{account}:role/{PROJECT}-cloudformation",
+        "--no-fail-on-empty-changeset",
+        "--parameter-overrides", f"Project={PROJECT}", *(f"{key}={value}" for key, value in parameters.items()),
+    ], check=False)
+    if result.returncode:
+        events = session.client("cloudformation").describe_stack_events(StackName=stack)["StackEvents"]
+        for event in events[:60]:
+            reason = event.get("ResourceStatusReason", "")
+            if event["ResourceStatus"].endswith("FAILED") and "cancelled" not in reason:
+                print(f"{event['LogicalResourceId']}: {reason}")
+        raise SystemExit(f"Stack {stack} could not be deployed.")
 
 
 def post_json(url, body, session=None, service=None, timeout=35):

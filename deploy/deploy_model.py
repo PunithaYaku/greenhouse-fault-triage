@@ -10,12 +10,11 @@ the version check against a live response follow the workshop repository.
 """
 
 import argparse
-import subprocess
 import sys
 
 import boto3
 
-from common import PROJECT, ROOT, endpoint_url, load_event, post_json, stack_values, summary
+from common import PROJECT, deploy_stack, endpoint_url, load_event, post_json, stack_values, summary
 
 STACK = f"{PROJECT}-endpoint"
 
@@ -70,15 +69,9 @@ def check_package(package, account, region):
     }
 
 
-def deploy(parameters, account):
+def deploy(session, parameters):
     print(f"Deploying registry version {parameters['ModelPackageVersion']} ({parameters['ModelVersion']})", flush=True)
-    subprocess.run([
-        "aws", "cloudformation", "deploy", "--stack-name", STACK,
-        "--template-file", str(ROOT / "infra" / "endpoint.yaml"),
-        "--role-arn", f"arn:aws:iam::{account}:role/{PROJECT}-cloudformation",
-        "--no-fail-on-empty-changeset",
-        "--parameter-overrides", f"Project={PROJECT}", *(f"{key}={value}" for key, value in parameters.items()),
-    ], check=True)
+    deploy_stack(session, STACK, "endpoint.yaml", parameters)
 
 
 def verify(session, parameters):
@@ -125,7 +118,7 @@ def main():
         summary(f"## Deployment blocked\n\n{reason}\n\nThe live endpoint was not touched.")
         raise SystemExit(3)
 
-    deploy(parameters, account)
+    deploy(session, parameters)
     try:
         answer = verify(session, parameters)
     except VerificationFailed as reason:
@@ -133,7 +126,7 @@ def main():
         if before and before["ModelPackageVersion"] != parameters["ModelPackageVersion"]:
             names = ("ModelPackageVersion", "ModelVersion", "ImageUri", "ModelDataUrl")
             restored = {name: before[name] for name in names}
-            deploy(restored, account)
+            deploy(session, restored)
             verify(session, restored)
             summary(f"Restored registry version **{restored['ModelPackageVersion']}** and checked that it answers.")
         raise SystemExit(1)

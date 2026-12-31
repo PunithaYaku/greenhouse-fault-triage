@@ -7,12 +7,11 @@ import argparse
 import hashlib
 import io
 import os
-import subprocess
 import zipfile
 
 import boto3
 
-from common import PROJECT, ROOT, load_event, post_json, stack_values, summary
+from common import PROJECT, ROOT, deploy_stack, load_event, post_json, stack_values, summary
 
 STACK = f"{PROJECT}-app"
 
@@ -46,14 +45,10 @@ def main():
     key = f"app/{hashlib.sha256(package).hexdigest()[:20]}.zip"
     session.client("s3").put_object(Bucket=bucket, Key=key, Body=package)
 
-    subprocess.run([
-        "aws", "cloudformation", "deploy", "--stack-name", STACK,
-        "--template-file", str(ROOT / "infra" / "triage-app.yaml"),
-        "--role-arn", f"arn:aws:iam::{account}:role/{PROJECT}-cloudformation",
-        "--no-fail-on-empty-changeset", "--parameter-overrides",
-        f"Project={PROJECT}", f"CodeBucket={bucket}", f"CodeKey={key}", f"BedrockModelId={args.model_id}",
-        f"AllowDrills={args.allow_drills}", f"GuardrailRevision={args.guardrail_revision}",
-    ], check=True)
+    deploy_stack(session, STACK, "triage-app.yaml", {
+        "CodeBucket": bucket, "CodeKey": key, "BedrockModelId": args.model_id,
+        "AllowDrills": args.allow_drills, "GuardrailRevision": args.guardrail_revision,
+    })
 
     outputs = stack_values(session.client("cloudformation"), STACK, "Outputs")
     url, event = outputs["TriageUrl"], load_event("pump-failure")

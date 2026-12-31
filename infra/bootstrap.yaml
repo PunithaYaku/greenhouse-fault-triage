@@ -138,7 +138,9 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: lambda:InvokeFunction
-                Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${Project}-steps:*'
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${Project}-steps'
+                  - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${Project}-steps:*'
               - Effect: Allow
                 Action:
                   - sagemaker:CreateModelPackageGroup
@@ -398,6 +400,8 @@ Resources:
                 Resource: '*'
   DeployServiceRole:
     Type: AWS::IAM::Role
+    Metadata:
+      cfn-lint: {config: {ignore_checks: [W3037]}} # does not know apigateway:TagResource yet
     Properties:
       RoleName: !Sub '${Project}-cloudformation'
       Description: Used by CloudFormation to create the endpoint and the app. No IAM write access.
@@ -450,7 +454,14 @@ Resources:
                 Action: dynamodb:*
                 Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Project}-*'
               - Effect: Allow
-                Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
+                Action:
+                  - apigateway:GET
+                  - apigateway:POST
+                  - apigateway:PUT
+                  - apigateway:PATCH
+                  - apigateway:DELETE
+                  - apigateway:TagResource
+                  - apigateway:UntagResource
                 Resource:
                   - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis'
                   - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*'
