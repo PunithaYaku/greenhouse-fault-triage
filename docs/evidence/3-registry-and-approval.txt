@@ -1,0 +1,18 @@
+Deploying version 1 before anyone approved it (run 52976296417)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52976296417
+
+## Deployment blocked
+
+version 1 is PendingManualApproval / Completed, not Approved / Completed
+
+The live endpoint was not touched.
+
+----------------------------------------------------------------
+The registry after both reviews (run 52985292278)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52985292278
+
+$ python scripts/review_model.py
+version  status                  build               reviewer's reason
+2        Approved                e739b83c-r5.1       Meets all three limits, same results as version 1
+1        Approved                c7d048f6-r3.1       Meets all three limits on unseen greenhouses
+

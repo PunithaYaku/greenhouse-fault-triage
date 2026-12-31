@@ -1,0 +1,59 @@
+Version 1 deployed (run 52979610063)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52979610063
+
+Deploying registry version 1 (c7d048f6-r3.1)
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - greenhouse-triage-endpoint
+## Registry version 1 is live
+
+| Check | Result |
+|---|---|
+| Registry status | Approved |
+| Replaced version | none |
+| Endpoint status | InService |
+| Unsigned request | 403, refused |
+| Signed request | 200, `pump_failure` at 1.00 |
+| Version in the live response | 1 · `c7d048f6-r3.1` |
+
+----------------------------------------------------------------
+Version 2 deployed (run 52983577667)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52983577667
+
+Deploying registry version 2 (e739b83c-r5.1)
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - greenhouse-triage-endpoint
+## Registry version 2 is live
+
+| Check | Result |
+|---|---|
+| Registry status | Approved |
+| Replaced version | 1 |
+| Endpoint status | InService |
+| Unsigned request | 403, refused |
+| Signed request | 200, `pump_failure` at 1.00 |
+| Version in the live response | 2 · `e739b83c-r5.1` |
+
+----------------------------------------------------------------
+Rollback with 'previous': version 2 replaced by version 1 (run 52984874840)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52984874840
+
+Deploying registry version 1 (c7d048f6-r3.1)
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - greenhouse-triage-endpoint
+## Registry version 1 is live
+
+| Check | Result |
+|---|---|
+| Registry status | Approved |
+| Replaced version | 2 |
+| Endpoint status | InService |
+| Unsigned request | 403, refused |
+| Signed request | 200, `pump_failure` at 1.00 |
+| Version in the live response | 1 · `c7d048f6-r3.1` |
+

@@ -1,0 +1,43 @@
+Local failure test, run in CI without any cloud account (run 52983480740)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52983480740
+
+$ python pipeline/run_local.py --profile degraded
+== PrepareData
+
+== TrainModel
+
+== EvaluateModel
+
+== CheckReleaseGate
+  FAIL  critical_recall   0.149  (needs >= 0.90)
+  FAIL  macro_f1          0.695  (needs >= 0.85)
+  FAIL  false_alarm_rate  0.181  (needs <= 0.10)
+
+Next step: RejectModel
+The model was NOT registered.
+(exit code 3)
+
+----------------------------------------------------------------
+The same degraded model in SageMaker Pipelines (run 52976299325)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52976299325
+
+Started execution 0wd9cn82vc5g for c7d048f6-r4.1 (degraded)
+  13:52:19  PrepareData       Starting
+  13:52:25  PrepareData       Executing
+  13:52:31  PrepareData       Succeeded
+  13:52:31  TrainModel        Executing
+  13:52:36  TrainModel        Succeeded
+  13:52:36  EvaluateModel     Executing
+  13:52:42  EvaluateModel     Succeeded
+  13:52:42  CheckReleaseGate  Succeeded
+  13:52:42  RejectModel       Failed
+## Model rejected by the release gate
+
+| Release criterion | Result | Limit | |
+|---|---|---|---|
+| `critical_recall` | 0.149 | ≥ 0.90 | **fail** |
+| `macro_f1` | 0.694 | ≥ 0.85 | **fail** |
+| `false_alarm_rate` | 0.172 | ≤ 0.10 | **fail** |
+
+Nothing was registered · build `c7d048f6-r4.1` · execution `0wd9cn82vc5g`
+Expected result: the degraded model was stopped.

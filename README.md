@@ -80,7 +80,12 @@ python3 scripts/demo.py triage     # the full workflow
 python3 scripts/demo.py all        # including every failure drill
 ```
 
-The pipeline steps run in Lambda, not on SageMaker training instances. The dataset is small enough to train in seconds, and new AWS accounts often start with a quota of zero instances. A larger dataset would only need `TrainModel` changed to a training job: `ml/train.py` already follows SageMaker's folder layout.
+**Actions → Demo and failure drills** runs the same commands and keeps the output on the run page.
+
+Two choices make this work on a brand-new AWS account:
+
+- The pipeline steps run in Lambda, not on SageMaker training instances. The dataset is small enough to train in seconds, and new accounts often start with a quota of zero instances. A larger dataset would only need `TrainModel` changed to a training job: `ml/train.py` already follows SageMaker's folder layout.
+- The foundation model is called through Bedrock's OpenAI-compatible endpoint. On the account used here, the standard Bedrock endpoint had a quota of zero for every model.
 
 ## What happens when something goes wrong
 
@@ -107,7 +112,7 @@ infra/                 CloudFormation: one-time setup, endpoint, triage app
 deploy/                deployment and verification of approved models and the app
 app/triage/            the triage workflow that runs in Lambda
 events/                synthetic requests used by the tests and the demo
-scripts/               setup, model review, demo client, clean-up
+scripts/               setup, model review, foundation model comparison, demo client, clean-up
 tests/                 unit, contract and failure tests
 .github/workflows/     ci, model-pipeline, deploy-model, deploy-app, demo
 ```

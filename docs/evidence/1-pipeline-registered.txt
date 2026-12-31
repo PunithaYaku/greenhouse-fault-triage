@@ -1,0 +1,52 @@
+Model pipeline, started by a push to main (run 52980707984)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52980707984
+
+Updated function greenhouse-triage-steps
+Updated pipeline greenhouse-triage
+Started execution xrewizydfp5a for e739b83c-r5.1 (release)
+  14:23:04  PrepareData       Executing
+  14:23:09  PrepareData       Succeeded
+  14:23:09  TrainModel        Executing
+  14:23:15  TrainModel        Succeeded
+  14:23:15  EvaluateModel     Executing
+  14:23:20  EvaluateModel     Succeeded
+  14:23:20  CheckReleaseGate  Succeeded
+  14:23:20  RegisterModel     Succeeded
+## Model registered
+
+| Release criterion | Result | Limit | |
+|---|---|---|---|
+| `critical_recall` | 0.931 | ≥ 0.90 | pass |
+| `macro_f1` | 0.967 | ≥ 0.85 | pass |
+| `false_alarm_rate` | 0.023 | ≤ 0.10 | pass |
+
+Registry version **2** · build `e739b83c-r5.1` · status **PendingManualApproval** · execution `xrewizydfp5a`
+
+A person has to approve it before it can be deployed.
+
+----------------------------------------------------------------
+First successful pipeline run (run 52975845855)
+https://github.com/PunithaYaku/greenhouse-fault-triage/actions/runs/52975845855
+
+Updated function greenhouse-triage-steps
+Updated pipeline greenhouse-triage
+Started execution wqji1g6gw4o8 for c7d048f6-r3.1 (release)
+  13:49:37  PrepareData       Starting
+  13:49:42  PrepareData       Executing
+  13:49:48  PrepareData       Succeeded
+  13:49:48  TrainModel        Executing
+  13:49:53  TrainModel        Succeeded
+  13:49:53  EvaluateModel     Succeeded
+  13:49:53  CheckReleaseGate  Succeeded
+  13:49:59  RegisterModel     Succeeded
+## Model registered
+
+| Release criterion | Result | Limit | |
+|---|---|---|---|
+| `critical_recall` | 0.931 | ≥ 0.90 | pass |
+| `macro_f1` | 0.966 | ≥ 0.85 | pass |
+| `false_alarm_rate` | 0.023 | ≤ 0.10 | pass |
+
+Registry version **1** · build `c7d048f6-r3.1` · status **PendingManualApproval** · execution `wqji1g6gw4o8`
+
+A person has to approve it before it can be deployed.
