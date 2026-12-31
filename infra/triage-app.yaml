@@ -11,7 +11,7 @@ Parameters:
     Type: String
   BedrockModelId:
     Type: String
-    Default: google.gemma-3-27b-it
+    Default: google.gemma-3-12b-it
     Description: Managed foundation model on Amazon Bedrock that writes the note.
   GuardrailRevision:
     Type: String

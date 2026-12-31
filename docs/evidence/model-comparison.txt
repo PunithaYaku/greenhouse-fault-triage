@@ -1,0 +1,9 @@
+$ python3 scripts/compare_models.py          (31 December 2026, ap-south-1, 20 synthetic faults per model)
+
+model                                   passed    median s  slowest s  problems
+google.gemma-3-12b-it                   20/20     0.9       1.5        none
+google.gemma-3-27b-it                   20/20     2.2       2.4        none
+mistral.ministral-3-8b-instruct         18/20     0.7       0.8        {'INVENTED_NUMBER': 2}
+mistral.ministral-3-14b-instruct        20/20     0.9       1.5        none
+mistral.mistral-large-3-675b-instruct   20/20     0.8       1.1        none
+qwen.qwen3-32b                          20/20     0.5       0.7        none
