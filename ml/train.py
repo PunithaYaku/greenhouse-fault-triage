@@ -55,7 +55,7 @@ def main():
         features = drop_irrigation_channels(features)
 
     model = RandomForestClassifier(
-        n_estimators=200,
+        n_estimators=300,
         min_samples_leaf=2,
         class_weight="balanced_subsample",
         random_state=42,
