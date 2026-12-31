@@ -11,11 +11,22 @@ project="${PROJECT:-greenhouse-triage}"
 account=$(aws sts get-caller-identity --query Account --output text)
 registry="$account.dkr.ecr.${AWS_REGION:?Set AWS_REGION}.amazonaws.com"
 
+# Public image registries sometimes answer 429, so a build gets a few attempts.
+retry() {
+  local pause
+  for pause in 10 30 60; do
+    "$@" && return 0
+    echo "Failed, trying again in $pause seconds" >&2
+    sleep "$pause"
+  done
+  "$@"
+}
+
 aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
 : > "$output"
 for target in steps serving; do
   tag="$target-$version"
-  docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+  retry docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
     --target "$target" --tag "$registry/$project:$tag" \
     --output type=registry,oci-mediatypes=false ml
   digest=$(aws ecr describe-images --repository-name "$project" --image-ids "imageTag=$tag" \

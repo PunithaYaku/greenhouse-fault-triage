@@ -12,10 +12,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Public image registries sometimes answer 429, so a build gets a few attempts.
+retry() {
+  local pause
+  for pause in 10 30 60; do
+    "$@" && return 0
+    echo "Failed, trying again in $pause seconds" >&2
+    sleep "$pause"
+  done
+  "$@"
+}
+
 # SKIP_BUILD=1 reuses images that are already tagged greenhouse:steps and greenhouse:serving.
 if [[ "${SKIP_BUILD:-0}" != 1 ]]; then
   for target in steps serving; do
-    docker build --platform linux/amd64 --provenance=false --target "$target" -t "greenhouse:$target" ml
+    retry docker build --platform linux/amd64 --provenance=false --target "$target" -t "greenhouse:$target" ml
   done
 fi
 
