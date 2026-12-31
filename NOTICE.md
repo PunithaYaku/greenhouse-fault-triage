@@ -34,4 +34,4 @@ The starting point was the code shared in the Applied AI Deployment workshop, bo
 
 ## AI assistance
 
-Claude (Anthropic) was used to write most of the code, tests, templates and documentation in this repository, and to help run the deployment.
+Claude (Anthropic) was used to write most of the code, tests, templates and documentation in this repository, and to help run the deployment. It also edited the demo video, which shows recorded live runs with the author's own voice.
