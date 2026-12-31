@@ -7,10 +7,15 @@ RUN python -m pip install --no-cache-dir -r requirements.txt
 ENV PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 COPY schema.py .
 
-FROM base AS training
-COPY prepare.py train.py evaluate.py ./
-ENTRYPOINT ["python", "/opt/program/train.py"]
+# Runs the pipeline steps (prepare, train, evaluate) in AWS Lambda.
+FROM base AS steps
+COPY requirements-steps.txt .
+RUN python -m pip install --no-cache-dir -r requirements-steps.txt
+COPY prepare.py train.py evaluate.py steps.py ./
+ENTRYPOINT ["python", "-m", "awslambdaric"]
+CMD ["steps.handler"]
 
+# Serves the approved model on the SageMaker endpoint.
 FROM base AS serving
 COPY serve.py .
 EXPOSE 8080

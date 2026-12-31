@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build both images, push them to ECR and write their pinned references to a file.
-# The build flags matter: SageMaker rejects OCI manifests, so the images are pushed
-# as single-platform Docker manifests. Learned from the workshop repository.
+# The build flags matter: SageMaker and Lambda reject multi-part OCI manifests, so the
+# images are pushed as single-platform Docker manifests. Learned from the workshop repository.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,7 +13,7 @@ registry="$account.dkr.ecr.${AWS_REGION:?Set AWS_REGION}.amazonaws.com"
 
 aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
 : > "$output"
-for target in training serving; do
+for target in steps serving; do
   tag="$target-$version"
   docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
     --target "$target" --tag "$registry/$project:$tag" \

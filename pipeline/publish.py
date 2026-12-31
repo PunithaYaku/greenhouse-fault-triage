@@ -23,6 +23,23 @@ from definition import METRICS, build, load_gate  # noqa: E402
 
 DATASET = ROOT / "data" / "greenhouse_faults.csv"
 FINISHED = {"Succeeded", "Failed", "Stopped"}
+STEP_FUNCTION = f"{PROJECT}-steps"
+
+
+def publish_steps(client, image, role):
+    """Put the new image behind the step function and return the ARN of that exact version."""
+    try:
+        version = client.update_function_code(FunctionName=STEP_FUNCTION, ImageUri=image, Publish=True)
+        print(f"Updated function {STEP_FUNCTION}")
+    except client.exceptions.ResourceNotFoundException:
+        version = client.create_function(
+            FunctionName=STEP_FUNCTION, PackageType="Image", Code={"ImageUri": image}, Role=role,
+            Description="Runs the prepare, train and evaluate steps of the model pipeline",
+            Timeout=300, MemorySize=2048, Publish=True)
+        print(f"Created function {STEP_FUNCTION}")
+    client.get_waiter("published_version_active").wait(
+        FunctionName=STEP_FUNCTION, Qualifier=version["Version"])
+    return version["FunctionArn"]
 
 
 def upsert(sagemaker, name, definition, role):
@@ -37,7 +54,7 @@ def upsert(sagemaker, name, definition, role):
         print(f"Created pipeline {name}")
 
 
-def wait(sagemaker, execution_arn, poll_seconds=20):
+def wait(sagemaker, execution_arn, poll_seconds=5):
     """Follow the execution and print each step change once."""
     seen = {}
     while True:
@@ -68,13 +85,11 @@ def report(s3, bucket, execution_id, gate):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--training-image", required=True)
+    parser.add_argument("--steps-image", required=True)
     parser.add_argument("--serving-image", required=True)
     parser.add_argument("--model-version", required=True)
     parser.add_argument("--git-commit", required=True)
     parser.add_argument("--profile", choices=("release", "degraded"), default="release")
-    parser.add_argument("--training-instance", default="ml.m5.large")
-    parser.add_argument("--processing-instance", default="ml.t3.medium")
     args = parser.parse_args()
 
     session = boto3.Session()
@@ -89,16 +104,14 @@ def main():
 
     definition = build({
         "bucket": bucket,
-        "dataset_uri": f"s3://{bucket}/{dataset_key}",
+        "dataset_key": dataset_key,
         "dataset_sha256": digest,
-        "training_image": args.training_image,
+        "step_function": publish_steps(
+            session.client("lambda"), args.steps_image, f"arn:aws:iam::{account}:role/{PROJECT}-steps"),
         "serving_image": args.serving_image,
-        "job_role": f"arn:aws:iam::{account}:role/{PROJECT}-job",
         "package_group": PROJECT,
         "model_version": args.model_version,
         "git_commit": args.git_commit,
-        "training_instance": args.training_instance,
-        "processing_instance": args.processing_instance,
     }, gate)
     s3.put_object(Bucket=bucket, Key=f"pipelines/{args.model_version}.json",
                   Body=json.dumps(definition, indent=2).encode(), ContentType="application/json")

@@ -22,8 +22,7 @@ def definition():
 
 
 def report(**changes):
-    values = {**GOOD, **changes}
-    return {"multiclass_classification_metrics": {name: {"value": value} for name, value in values.items()}}
+    return {**GOOD, **changes}
 
 
 def test_release_model_is_registered(tmp_path):

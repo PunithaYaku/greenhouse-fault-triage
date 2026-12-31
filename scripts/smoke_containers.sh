@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run the training, evaluation and serving images the way SageMaker does, using the
-# same folder layout. Adapted from the workshop repository.
+# Run the pipeline steps and the model server inside the real images, without a cloud
+# account. Adapted from the workshop repository.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,37 +11,29 @@ cleanup() {
   rm -rf -- "$work" 2>/dev/null || sudo rm -rf -- "$work"
 }
 trap cleanup EXIT
-mkdir -p "$work"/{train,holdout,model,archive,evaluation}
 
-# SKIP_BUILD=1 reuses images that are already tagged greenhouse:training and greenhouse:serving.
+# SKIP_BUILD=1 reuses images that are already tagged greenhouse:steps and greenhouse:serving.
 if [[ "${SKIP_BUILD:-0}" != 1 ]]; then
-  for target in training serving; do
+  for target in steps serving; do
     docker build --platform linux/amd64 --provenance=false --target "$target" -t "greenhouse:$target" ml
   done
 fi
 
-echo "== prepare"
-docker run --rm --network none --entrypoint python \
-  -v "$PWD/data:/opt/ml/processing/raw:ro" \
-  -v "$work/train:/opt/ml/processing/train" -v "$work/holdout:/opt/ml/processing/holdout" \
-  greenhouse:training /opt/program/prepare.py \
-  --input /opt/ml/processing/raw/greenhouse_faults.csv \
-  --train /opt/ml/processing/train/train.csv --holdout /opt/ml/processing/holdout/holdout.csv
+run_step() {
+  docker run --rm --network none --entrypoint python -v "$PWD/data:/data:ro" -v "$work:/work" "$@"
+}
 
-echo "== train"
-docker run --rm --network none -e MODEL_VERSION=smoke \
-  -v "$work/train:/opt/ml/input/data/train:ro" -v "$work/model:/opt/ml/model" \
-  greenhouse:training train
-tar -czf "$work/archive/model.tar.gz" -C "$work/model" model.joblib metadata.json
+echo "== the Lambda entry point can be imported"
+run_step greenhouse:steps -c "import awslambdaric, boto3, steps; print('ready:', sorted(steps.STEPS))"
 
-echo "== evaluate"
-docker run --rm --network none --entrypoint python \
-  -v "$work/archive:/opt/ml/processing/model:ro" -v "$work/holdout:/opt/ml/processing/holdout:ro" \
-  -v "$work/evaluation:/opt/ml/processing/evaluation" \
-  greenhouse:training /opt/program/evaluate.py \
-  --model /opt/ml/processing/model/model.tar.gz \
-  --holdout /opt/ml/processing/holdout/holdout.csv \
-  --report /opt/ml/processing/evaluation/evaluation.json > /dev/null
+echo "== prepare, train, evaluate"
+run_step greenhouse:steps prepare.py --input /data/greenhouse_faults.csv \
+  --train /work/train.csv --holdout /work/holdout.csv
+run_step -e TRAIN_DATA=/work/train.csv -e MODEL_DIR=/work/model -e MODEL_VERSION=smoke \
+  greenhouse:steps train.py
+tar -czf "$work/model.tar.gz" -C "$work/model" model.joblib metadata.json
+run_step greenhouse:steps evaluate.py --model /work/model.tar.gz \
+  --holdout /work/holdout.csv --report /work/evaluation.json > /dev/null
 
 echo "== serve"
 container=$(docker run --rm -d -p 127.0.0.1::8080 -e MODEL_PACKAGE_VERSION=7 \
@@ -70,7 +62,7 @@ status, answer = post({"readings": readings})
 assert status == 200 and answer["faultType"] == "pump_failure", answer
 assert (answer["modelVersion"], answer["modelPackageVersion"]) == ("smoke", "7"), answer
 assert post({"readings": {}})[0] == 400
-report = json.loads((work / "evaluation" / "evaluation.json").read_text())
+report = json.loads((work / "evaluation.json").read_text())
 assert report["modelVersion"] == "smoke"
 print("Containers passed:", json.dumps(answer))
 PY

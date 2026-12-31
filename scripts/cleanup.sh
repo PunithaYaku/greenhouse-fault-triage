@@ -27,6 +27,10 @@ if aws sagemaker describe-pipeline --pipeline-name "$project" >/dev/null 2>&1; t
   echo "Deleting the SageMaker pipeline"
   aws sagemaker delete-pipeline --pipeline-name "$project" >/dev/null
 fi
+if aws lambda get-function --function-name "$project-steps" >/dev/null 2>&1; then
+  echo "Deleting the step function"
+  aws lambda delete-function --function-name "$project-steps"
+fi
 for arn in $(aws sagemaker list-model-packages --model-package-group-name "$project" \
     --query 'ModelPackageSummaryList[].ModelPackageArn' --output text 2>/dev/null); do
   echo "Deleting registry version ${arn##*/}"
@@ -35,7 +39,6 @@ done
 if aws s3api head-bucket --bucket "$bucket" 2>/dev/null; then
   aws s3 rm "s3://$bucket" --recursive --only-show-errors
 fi
-delete_stack "$project-studio"
 delete_stack "$project-bootstrap"
 
 echo "Left over endpoints (should be empty):"

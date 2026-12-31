@@ -13,25 +13,22 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "pipeline"))
+sys.path[:0] = [str(ROOT / "pipeline"), str(ROOT / "ml")]
 
 from definition import build, load_gate  # noqa: E402
 from local_gate import decide  # noqa: E402
+from steps import gate_outputs, pack  # noqa: E402
 
 LOCAL_CONFIG = {
     "bucket": "local-bucket",
-    "dataset_uri": "s3://local-bucket/raw/greenhouse_faults.csv",
+    "dataset_key": "raw/greenhouse_faults.csv",
     "dataset_sha256": "local",
-    "training_image": "local/training@sha256:0",
+    "step_function": "arn:aws:lambda:local:000000000000:function:local:1",
     "serving_image": "local/serving@sha256:0",
-    "job_role": "arn:aws:iam::000000000000:role/local",
     "package_group": "local",
     "git_commit": "local",
-    "training_instance": "local",
-    "processing_instance": "local",
 }
 
 
@@ -53,13 +50,11 @@ def run(profile, workdir, version):
          "--train", train, "--holdout", holdout)
     step("TrainModel", "ml/train.py", TRAIN_DATA=str(train), MODEL_DIR=str(model_dir),
          MODEL_VERSION=version, TRAINING_PROFILE=profile)
-    with tarfile.open(archive, "w:gz") as target:
-        for name in ("model.joblib", "metadata.json"):
-            target.add(model_dir / name, arcname=name)
+    pack(model_dir, archive)
     step("EvaluateModel", "ml/evaluate.py", "--model", archive, "--holdout", holdout, "--report", report)
 
     definition = build({**LOCAL_CONFIG, "model_version": version}, load_gate())
-    return decide(definition, json.loads(report.read_text(encoding="utf-8")))
+    return decide(definition, gate_outputs(json.loads(report.read_text(encoding="utf-8"))))
 
 
 def main():

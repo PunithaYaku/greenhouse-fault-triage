@@ -47,7 +47,7 @@ jobs:
             ml/requirements.txt
       - run: python -m pip install -r requirements-dev.txt
       - name: Test the data, the gate and the serving contract first
-        run: python -m pytest -q tests/test_data.py tests/test_release_gate.py tests/test_serving.py
+        run: python -m pytest -q tests/test_data.py tests/test_release_gate.py tests/test_steps.py tests/test_serving.py
       - name: Assume the build role
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
@@ -61,12 +61,8 @@ jobs:
           echo "MODEL_VERSION=$version" >> "$GITHUB_ENV"
           bash scripts/publish_images.sh "$version" "$RUNNER_TEMP/images.env"
       - name: Run the SageMaker pipeline
-        env:
-          TRAINING_INSTANCE: ${{ vars.TRAINING_INSTANCE || 'ml.m5.large' }}
-          PROCESSING_INSTANCE: ${{ vars.PROCESSING_INSTANCE || 'ml.t3.medium' }}
         run: |
           source "$RUNNER_TEMP/images.env"
           python pipeline/publish.py \
-            --training-image "$TRAINING_IMAGE" --serving-image "$SERVING_IMAGE" \
-            --model-version "$MODEL_VERSION" --git-commit "$GITHUB_SHA" --profile "$PROFILE" \
-            --training-instance "$TRAINING_INSTANCE" --processing-instance "$PROCESSING_INSTANCE"
+            --steps-image "$STEPS_IMAGE" --serving-image "$SERVING_IMAGE" \
+            --model-version "$MODEL_VERSION" --git-commit "$GITHUB_SHA" --profile "$PROFILE"
