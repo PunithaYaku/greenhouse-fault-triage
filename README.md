@@ -31,7 +31,7 @@ python pipeline/run_local.py --profile degraded       # is rejected, exit code 3
 python -m pytest -q
 ```
 
-The degraded run trains on data that lost the irrigation channels. It uses the same scripts as SageMaker, and the decision is read from the condition step in the generated pipeline definition, so the test covers the real gate.
+The degraded run trains on data that lost the irrigation channels. It uses the same scripts as the cloud pipeline, and the decision is read from the condition step in the generated pipeline definition, so the test covers the real gate.
 
 ## Release criteria
 
@@ -80,7 +80,7 @@ python3 scripts/demo.py triage     # the full workflow
 python3 scripts/demo.py all        # including every failure drill
 ```
 
-New AWS accounts can have low SageMaker quotas. If a job cannot start, set the repository variable `TRAINING_INSTANCE` or `PROCESSING_INSTANCE` to a type your account allows.
+The pipeline steps run in Lambda, not on SageMaker training instances. The dataset is small enough to train in seconds, and new AWS accounts often start with a quota of zero instances. A larger dataset would only need `TrainModel` changed to a training job: `ml/train.py` already follows SageMaker's folder layout.
 
 ## What happens when something goes wrong
 
@@ -114,7 +114,7 @@ tests/                 unit, contract and failure tests
 
 ## Cost and clean-up
 
-The endpoint is serverless, so it costs nothing while idle. The paid parts are a few minutes of training and processing per pipeline run, image storage, and a few Bedrock calls. When you have captured your evidence, delete everything from CloudShell:
+Nothing runs while idle: the pipeline steps are Lambda calls and the endpoint is serverless. The paid parts are a few seconds of compute per run, image storage and a few Bedrock calls. When you have captured your evidence, delete everything from CloudShell:
 
 ```bash
 bash scripts/cleanup.sh

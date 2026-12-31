@@ -11,20 +11,21 @@ The starting point was the code shared in the Applied AI Deployment workshop, bo
 
 | File here | What was adapted |
 |---|---|
-| `ml/Dockerfile` | One base image with a training and a serving stage |
+| `ml/Dockerfile` | One base image with separate stages for the pipeline steps and for serving |
 | `ml/serve.py` | The standard-library HTTP server and its request limits |
 | `ml/evaluate.py` | Evaluating the packaged archive instead of the in-memory model |
-| `pipeline/definition.py` | Emitting native SageMaker Pipelines JSON from Python, and the shape of the training, evaluation, condition and register steps |
-| `infra/bootstrap.yaml` | IAM permissions for the jobs, the pipeline and the endpoint, and GitHub sign-in through OIDC |
+| `pipeline/definition.py` | Emitting native SageMaker Pipelines JSON from Python, and the shape of the condition and register steps |
+| `infra/bootstrap.yaml` | IAM permissions for the pipeline and the endpoint, and GitHub sign-in through OIDC |
 | `deploy/deploy_model.py` | Checking the approval status first, and checking the version in a live response afterwards |
 | `scripts/publish_images.sh` | Build flags that give SageMaker a manifest it accepts |
-| `scripts/smoke_containers.sh` | Running the containers locally with SageMaker's folder layout |
+| `scripts/smoke_containers.sh` | Running the real containers locally before any cloud run |
 | `app/triage/writer.py` | Using the Bedrock Converse API with a guardrail attached |
 
 ## New in this repository
 
 - The greenhouse fault use case, the synthetic data generator and its fault patterns
 - The data preparation step with whole sites held out, and the three release criteria with their reasons
+- Running the pipeline steps in Lambda instead of on SageMaker instances (`ml/steps.py`)
 - The failure test that reads the gate from the real pipeline definition, and the degraded training profile
 - Separate build and release roles, with approval explicitly denied to both
 - The serverless endpoint, `latest`, `previous` and automatic restore in the deployment script
