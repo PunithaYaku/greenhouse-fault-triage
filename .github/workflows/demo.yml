@@ -10,6 +10,10 @@ on:
         type: choice
         options: [all, model, triage, unsafe-note, unsafe-output, invented-output, fm-timeout, guardrail-outage, classifier-outage]
         default: all
+      record:
+        description: Also record the main scenarios in a real terminal, for the demo video
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,3 +48,10 @@ jobs:
           set -o pipefail
           { python scripts/review_model.py; python scripts/demo.py "$SCENARIO"; } 2>&1 | tee demo.txt
           { echo '## Live output'; echo '```text'; cat demo.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Record a terminal session
+        if: inputs.record
+        run: |
+          python scripts/record_demo.py demo.cast
+          echo '--- recording, gzip and base64 ---'
+          gzip -9 -c demo.cast | base64 -w 160
+          echo '--- end of recording ---'
