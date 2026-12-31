@@ -1,6 +1,6 @@
 # Evidence
 
-Everything here comes from real runs on 31 December 2026 in AWS Region `ap-south-1` (Mumbai). The links open the run pages on GitHub Actions. The same output is saved in this folder, because GitHub asks for a sign-in to show logs and deletes them after 90 days.
+Everything here comes from real runs on 31 December 2026 in AWS Region `ap-south-1` (Mumbai). The links open the run pages on GitHub Actions. The same output is saved in this folder, because GitHub asks for a sign-in to show the details and deletes logs after 90 days.
 
 ## A. Model deployment and inference
 

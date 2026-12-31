@@ -23,7 +23,7 @@ COMMANDS = (
     "python3 scripts/demo.py unsafe-output",
     "python3 scripts/demo.py fm-timeout",
 )
-COLUMNS, ROWS = 118, 38
+COLUMNS, ROWS = 104, 46  # tall, so nothing scrolls away
 PROMPT = "greenhouse-fault-triage $ "
 
 
