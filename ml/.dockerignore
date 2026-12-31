@@ -1,3 +1,10 @@
 *
+!Dockerfile
 !requirements.txt
-!*.py
+!requirements-steps.txt
+!schema.py
+!prepare.py
+!train.py
+!evaluate.py
+!steps.py
+!serve.py
