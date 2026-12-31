@@ -1,0 +1,46 @@
+name: Demo and failure drills
+
+# Calls the live system the way a client would and keeps the output as evidence.
+# The drills need the triage app deployed with allow_drills set to true.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        type: choice
+        options: [all, model, triage, unsafe-note, unsafe-output, invented-output, fm-timeout, guardrail-outage, classifier-outage]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    if: github.ref == 'refs/heads/main' && vars.AWS_REGION != '' # skipped until AWS is set up
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: greenhouse-triage
+      SCENARIO: ${{ inputs.scenario }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install boto3==1.45.10
+      - name: Assume the release role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/greenhouse-triage-release
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: List the registry and run the scenarios
+        run: |
+          set -o pipefail
+          { python scripts/review_model.py; python scripts/demo.py "$SCENARIO"; } 2>&1 | tee demo.txt
+          { echo '## Live output'; echo '```text'; cat demo.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

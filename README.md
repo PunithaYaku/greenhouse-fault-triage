@@ -109,7 +109,7 @@ app/triage/            the triage workflow that runs in Lambda
 events/                synthetic requests used by the tests and the demo
 scripts/               setup, model review, demo client, clean-up
 tests/                 unit, contract and failure tests
-.github/workflows/     ci, model-pipeline, deploy-model, deploy-app
+.github/workflows/     ci, model-pipeline, deploy-model, deploy-app, demo
 ```
 
 ## Cost and clean-up
