@@ -11,8 +11,8 @@ Parameters:
     Type: String
   BedrockModelId:
     Type: String
-    Default: us.amazon.nova-2-lite-v1:0
-    Description: Inference profile for the managed foundation model.
+    Default: google.gemma-3-27b-it
+    Description: Managed foundation model on Amazon Bedrock that writes the note.
   GuardrailRevision:
     Type: String
     Default: '1'

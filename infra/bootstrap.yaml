@@ -23,10 +23,6 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'true'
     Description: Set to false if the account already has the GitHub OIDC provider.
-  BedrockModel:
-    Type: String
-    Default: amazon.nova-2-lite-v1:0
-    Description: The only foundation model the triage function may call.
 
 Conditions:
   NeedsProvider: !Equals [!Ref CreateGitHubProvider, 'true']
@@ -208,7 +204,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub '${Project}-function'
-      Description: Used by the triage function. Cannot call a model without a guardrail.
+      Description: Used by the triage function. Can call the classifier, the guardrail and Bedrock.
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -224,15 +220,10 @@ Resources:
                 Effect: Allow
                 Action: sagemaker:InvokeEndpoint
                 Resource: !Sub 'arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/${Project}'
-              - Sid: AskTheFoundationModelOnlyThroughAGuardrail
+              - Sid: AskTheFoundationModel
                 Effect: Allow
-                Action: bedrock:InvokeModel
-                Resource:
-                  - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/${BedrockModel}'
-                  - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*.${BedrockModel}'
-                Condition:
-                  StringLike:
-                    bedrock:GuardrailIdentifier: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/*'
+                Action: bedrock-mantle:CreateInference
+                Resource: !Sub 'arn:${AWS::Partition}:bedrock-mantle:${AWS::Region}:${AWS::AccountId}:project/*'
               - Sid: ScreenText
                 Effect: Allow
                 Action: bedrock:ApplyGuardrail

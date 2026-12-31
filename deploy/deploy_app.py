@@ -35,7 +35,7 @@ def build_package():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allow-drills", choices=("true", "false"), default="false")
-    parser.add_argument("--model-id", default=os.environ.get("BEDROCK_MODEL_ID") or "us.amazon.nova-2-lite-v1:0")
+    parser.add_argument("--model-id", default=os.environ.get("BEDROCK_MODEL_ID") or "google.gemma-3-27b-it")
     parser.add_argument("--guardrail-revision", default="1")
     args = parser.parse_args()
 

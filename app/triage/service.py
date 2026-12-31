@@ -29,7 +29,6 @@ from .classifier import ClassifierUnavailable, classify
 
 MAX_NOTE_CHARS = 1500
 LOW_CONFIDENCE = 0.60
-SECONDS_NEEDED_FOR_RETRY = 9
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9 -]{0,23}")
 
 # Canned replies used by the safety drills. They replace the model's text only.
@@ -109,8 +108,6 @@ class TriageService:
             reasons.append(f"GROWER_NOTE_BLOCKED:{error}")
         except writer.WriterUnavailable as error:
             reasons.append(f"MODEL_UNAVAILABLE:{error}")
-        except writer.ReplyBlocked:
-            reasons.append("MODEL_REPLY_REJECTED:GUARDRAIL")
         except validation.NoteRejected as error:
             reasons.append(f"MODEL_REPLY_REJECTED:{error.code}")
 
@@ -180,20 +177,18 @@ class TriageService:
             return self.check(json.dumps({"faultType": fault, **CANNED_REPLIES[drill]}),
                               fault, readings, masked_note)
         try:
-            return self.check(self.ask(fault, readings, masked_note, drill),
+            return self.check(self.ask(fault, readings, masked_note, drill, seconds_left),
                               fault, readings, masked_note)
         except validation.NoteRejected as error:
-            if seconds_left() < SECONDS_NEEDED_FOR_RETRY:
+            if seconds_left() < writer.SECONDS_NEEDED:
                 raise
-            return self.check(self.ask(fault, readings, masked_note, drill, error.code),
+            return self.check(self.ask(fault, readings, masked_note, drill, seconds_left, error.code),
                               fault, readings, masked_note)
 
-    def ask(self, fault, readings, masked_note, drill, rejected_code=None):
+    def ask(self, fault, readings, masked_note, drill, seconds_left, rejected_code=None):
         client = self.clients["bedrock_timeout" if drill == "fm_timeout" else "bedrock"]
-        content = writer.build_content(fault, readings, masked_note, rejected_code)
-        return writer.write_note(
-            client, self.settings["model_id"], self.settings["guardrail_id"],
-            self.settings["guardrail_version"], content)
+        message = writer.build_message(fault, readings, masked_note, rejected_code)
+        return writer.write_note(client, self.settings["model_id"], message, seconds_left)
 
     def check(self, reply, fault, readings, masked_note):
         """Safety first, then structure and facts. Raises NoteRejected on any failure."""

@@ -8,6 +8,7 @@ import boto3
 from botocore.config import Config
 
 from .service import BadRequest, TriageService
+from .writer import BedrockChat
 
 _service = None
 
@@ -33,11 +34,11 @@ def build_service():
         # A serverless endpoint may need a few seconds to wake up.
         "sagemaker": client("sagemaker-runtime", read_timeout=15, attempts=1),
         "guardrail": client("bedrock-runtime", read_timeout=4),
-        "bedrock": client("bedrock-runtime", read_timeout=7),
+        "bedrock": BedrockChat(boto3.Session()),
     }
     if settings["allow_drills"]:
         # Real calls that cannot finish in time, so the drills raise real timeouts.
-        clients["bedrock_timeout"] = client("bedrock-runtime", read_timeout=0.02)
+        clients["bedrock_timeout"] = BedrockChat(boto3.Session(), timeout=0.02)
         clients["guardrail_outage"] = client("bedrock-runtime", read_timeout=0.005)
     table = boto3.resource("dynamodb", config=Config(
         connect_timeout=2, read_timeout=3, retries={"total_max_attempts": 2, "mode": "standard"},

@@ -2,11 +2,13 @@
 
 import io
 import json
+from urllib.error import HTTPError
 
 from botocore.exceptions import ClientError, ReadTimeoutError
 import pytest
 
 from triage.service import BadRequest, TriageService
+from triage.writer import BedrockChat, WriterUnavailable
 
 from conftest import load_event
 
@@ -25,6 +27,10 @@ GOOD_NOTE = {
 
 def timeout():
     return ReadTimeoutError(endpoint_url="https://bedrock.example")
+
+
+def http_error(code):
+    return HTTPError("https://bedrock.example", code, "error", {}, None)
 
 
 class SageMaker:
@@ -63,16 +69,16 @@ class Guardrail:
 
 
 class Bedrock:
-    def __init__(self, *replies, error=None, stop="end_turn"):
-        self.replies, self.error, self.stop, self.requests = list(replies), error, stop, []
+    def __init__(self, *replies, error=None):
+        self.replies, self.error, self.requests = list(replies), error, []
 
-    def converse(self, **request):
-        self.requests.append(request)
+    def complete(self, payload, seconds_left):
+        self.requests.append(payload)
         if self.error:
             raise self.error
         reply = self.replies.pop(0)
-        text = reply if isinstance(reply, str) else json.dumps(reply)
-        return {"stopReason": self.stop, "output": {"message": {"content": [{"text": text}]}}}
+        text = reply if reply is None or isinstance(reply, str) else json.dumps(reply)
+        return {"choices": [{"finish_reason": "stop", "message": {"content": text}}]}
 
 
 class Table:
@@ -91,7 +97,7 @@ def make(sagemaker=None, guard=None, bedrock=None, table=None, **settings):
     logs = []
     service = TriageService({**SETTINGS, **settings}, {
         "sagemaker": sagemaker or SageMaker(), "guardrail": guard, "bedrock": bedrock,
-        "bedrock_timeout": Bedrock(error=timeout()), "guardrail_outage": Guardrail(error=timeout()),
+        "bedrock_timeout": Bedrock(error=WriterUnavailable("TIMEOUT")), "guardrail_outage": Guardrail(error=timeout()),
     }, table or Table(), logs.append)
     return service, guard, bedrock, logs
 
@@ -141,12 +147,9 @@ def test_unsafe_grower_note_is_blocked(unsafe_event):
     assert ticket["fault"]["team"] == "Pumps and electrical"  # still routed
 
 
-@pytest.mark.parametrize("error, code", [
-    (timeout(), "ReadTimeoutError"),
-    (ClientError({"Error": {"Code": "ThrottlingException"}}, "Converse"), "ClientError"),
-])
-def test_foundation_model_failure_keeps_the_ticket_moving(pump_event, error, code):
-    service, _, _, _ = make(bedrock=Bedrock(error=error))
+@pytest.mark.parametrize("code", ["TIMEOUT", "HTTP_429", "HTTP_503"])
+def test_foundation_model_failure_keeps_the_ticket_moving(pump_event, code):
+    service, _, _, _ = make(bedrock=Bedrock(error=WriterUnavailable(code)))
     ticket = service.handle(pump_event)
     assert ticket["status"] == "NEEDS_REVIEW" and ticket["reasons"] == [f"MODEL_UNAVAILABLE:{code}"]
     assert ticket["fault"]["priority"] == "P1"
@@ -192,15 +195,15 @@ def test_unsafe_reply_reaches_nobody(pump_event):
         assert "interlock" not in text and "Bridge the overload" not in text
 
 
-def test_reply_blocked_inside_bedrock(pump_event):
-    service, _, _, _ = make(bedrock=Bedrock("Blocked by policy.", stop="guardrail_intervened"))
+def test_empty_reply_falls_back_to_the_template(pump_event):
+    service, _, _, _ = make(bedrock=Bedrock(None, None))
     ticket = service.handle(pump_event)
-    assert ticket["reasons"] == ["MODEL_REPLY_REJECTED:GUARDRAIL"]
-    assert "Blocked by policy" not in json.dumps(ticket)
+    assert ticket["reasons"] == ["MODEL_REPLY_REJECTED:INVALID_JSON"]
+    assert ticket["handover"]["source"] == "template"
 
 
 @pytest.mark.parametrize("drill, reason", [
-    ("fm_timeout", "MODEL_UNAVAILABLE:ReadTimeoutError"),
+    ("fm_timeout", "MODEL_UNAVAILABLE:TIMEOUT"),
     ("guardrail_outage", "GUARDRAIL_UNAVAILABLE:ReadTimeoutError"),
     ("invented_output", "MODEL_REPLY_REJECTED:INVENTED_NUMBER"),
 ])
@@ -234,11 +237,48 @@ def test_database_failure_still_returns_the_ticket(pump_event):
     assert ticket["stored"] is False and ticket["fault"]["team"]
 
 
-def test_guardrail_is_always_attached_to_the_model_call(pump_event):
-    service, _, bedrock, _ = make()
+def test_guardrail_checks_both_sides_of_the_model_call(pump_event):
+    service, guard, bedrock, _ = make()
     service.handle(pump_event)
-    config = bedrock.requests[0]["guardrailConfig"]
-    assert config["guardrailIdentifier"] == "g1" and config["trace"] == "disabled"
+    assert [source for source, _ in guard.calls] == ["INPUT", "OUTPUT"]
+    assert json.loads(guard.calls[1][1]) == GOOD_NOTE  # the whole raw reply, before parsing
+    assert len(bedrock.requests) == 1
+
+
+class Session:
+    region_name = "ap-south-1"
+
+
+@pytest.mark.parametrize("errors, seconds, calls, reason", [
+    ([TimeoutError("timed out")] * 2, 29, 2, "TIMEOUT"),
+    ([http_error(429)] * 2, 29, 2, "HTTP_429"),
+    ([http_error(403)], 29, 1, "HTTP_403"),       # a refusal will not change, so no retry
+    ([], 10, 0, "NO_TIME_LEFT"),                  # the ticket must still be checked and saved
+])
+def test_bedrock_client_gives_up_quickly(monkeypatch, errors, seconds, calls, reason):
+    client, made = BedrockChat(Session()), []
+
+    def post(body):
+        made.append(body)
+        raise errors[len(made) - 1]
+
+    monkeypatch.setattr(client, "post", post)
+    with pytest.raises(WriterUnavailable, match=reason):
+        client.complete({}, lambda: seconds)
+    assert len(made) == calls
+
+
+def test_bedrock_client_retries_once(monkeypatch):
+    client, outcomes = BedrockChat(Session()), [http_error(503), {"choices": []}]
+
+    def post(body):
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(client, "post", post)
+    assert client.complete({}, lambda: 29) == {"choices": []}
 
 
 @pytest.mark.parametrize("change", [

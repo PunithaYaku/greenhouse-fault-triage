@@ -1,9 +1,8 @@
 """Screen text with the Bedrock guardrail, separately from the model call.
 
-Calling ApplyGuardrail ourselves, before Converse, matters for two reasons:
-- The model and any invocation log only ever receive the masked text. Bedrock
-  logs keep the original prompt when a guardrail masks it during Converse.
-- The final note is screened with the same policy, wherever it came from.
+Calling ApplyGuardrail ourselves matters for two reasons:
+- The model and any invocation log only ever receive the masked text.
+- The reply is screened with the same policy, whichever model wrote it.
 
 Raw assessments contain the matched personal data, so they are never logged or
 returned. Only policy names and counts leave this module.
