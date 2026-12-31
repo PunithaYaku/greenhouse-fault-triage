@@ -5,7 +5,7 @@ Continuous assessment for Applied AI Deployment, CS5804, MSc in Data Science and
 When a greenhouse controller raises an alarm, an on-call service engineer has to work out what failed and brief the technician who goes to site. This prototype does the first pass:
 
 1. A **custom ML model** on Amazon SageMaker reads 14 sensor values and predicts the fault type. The fault type decides which team gets the ticket.
-2. A **managed foundation model** on Amazon Bedrock (Amazon Nova 2 Lite) turns the prediction, the readings and the grower's note into a short handover note.
+2. A **managed foundation model** on Amazon Bedrock (Gemma 3 12B) turns the prediction, the readings and the grower's note into a short handover note.
 
 All data is synthetic. Every name, phone number, address and ID in the test files is made up.
 
@@ -45,7 +45,7 @@ A model is registered only if it meets all three limits on ten greenhouses it ne
 
 ## Run it in AWS
 
-You need an AWS account, a GitHub repository with this code on `main`, and AWS CloudShell in the Region you want to use (tested in `us-east-1`).
+You need an AWS account, a GitHub repository with this code on `main`, and AWS CloudShell in the Region you want to use (tested in `ap-south-1`).
 
 **1. One-time setup.** In CloudShell:
 

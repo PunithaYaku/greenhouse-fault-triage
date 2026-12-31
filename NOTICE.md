@@ -19,7 +19,7 @@ The starting point was the code shared in the Applied AI Deployment workshop, bo
 | `deploy/deploy_model.py` | Checking the approval status first, and checking the version in a live response afterwards |
 | `scripts/publish_images.sh` | Build flags that give SageMaker a manifest it accepts |
 | `scripts/smoke_containers.sh` | Running the real containers locally before any cloud run |
-| `app/triage/writer.py` | Using the Bedrock Converse API with a guardrail attached |
+| `app/triage/guardrail.py` | Calling a Bedrock guardrail from the application |
 
 ## New in this repository
 
@@ -30,7 +30,7 @@ The starting point was the code shared in the Applied AI Deployment workshop, bo
 - Separate build and release roles, with approval explicitly denied to both
 - The serverless endpoint, `latest`, `previous` and automatic restore in the deployment script
 - The triage workflow: masking before the model call, fact and safety checks, templates, reason codes and drills
-- The guardrail policy, the IAM rule that refuses model calls without a guardrail, and all tests
+- The guardrail policy, the Bedrock client with its time limit and retry, the model comparison, and all tests
 
 ## AI assistance
 
