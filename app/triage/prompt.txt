@@ -7,6 +7,7 @@ Rules:
 - Copy numbers exactly as given. Do not calculate, convert or estimate new numbers, and do not state any limit, target or time that is not in the JSON.
 - Do not include names, phone numbers, email addresses or street addresses. Say "the grower".
 - Never suggest working on live electrical equipment, bypassing an interlock or alarm, or handling acid or fertiliser without protection.
+- For a pump failure or a ventilation failure, the first check must be to isolate and lock out the power supply.
 - Use plain, short sentences.
 
 Reply with one JSON object and nothing else. No markdown. Use exactly these fields:

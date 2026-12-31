@@ -63,7 +63,7 @@ def show_ticket(ticket):
         print(f"Reasons    {paint(', '.join(ticket['reasons']), 'yellow')}")
     if ticket["maskedNote"]:
         print(f"Masked     {ticket['maskedItems']}")
-        print(f"Model saw  {ticket['maskedNote']}")
+        print(f"Masked to  {ticket['maskedNote']}")
     print(f"\nHandover note, written by: {paint(handover['source'], 'bold')}\n  {handover['summary']}")
     for heading, lines in (("Evidence", handover["evidence"]), ("First checks", handover["firstChecks"])):
         print(f"  {heading}")

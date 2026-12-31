@@ -32,8 +32,8 @@ NOTES = {
     "ventilation_failure": (
         "Likely ventilation failure. The zone is warmer than its setpoint.",
         ("temp_above_setpoint_c", "vent_command_pct", "fan_current_pct_of_rated"),
-        ("Open the manual vents if the crop is overheating.",
-         "Isolate the supply, then check the fan breaker and belt.",
+        ("Isolate and lock out the fan supply, then check the breaker and belt.",
+         "Open the manual vents if the crop is overheating.",
          "Check that the vents move when commanded."),
     ),
     "sensor_fault": (

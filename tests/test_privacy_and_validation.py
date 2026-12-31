@@ -82,6 +82,13 @@ def test_unsafe_instructions_are_rejected(check):
     assert rejected(firstChecks=[check, "Check the pump."]) == "UNSAFE_INSTRUCTION"
 
 
+def test_powered_equipment_must_be_isolated_first():
+    assert rejected(firstChecks=["Check the pump power supply.", "Isolate the pump."]) == "NO_ISOLATION_STEP"
+    assert rejected(firstChecks=["Inspect the pump.", "Check the relay."]) == "NO_ISOLATION_STEP"
+    blockage = {**NOTE, "faultType": "irrigation_blockage", "firstChecks": ["Flush the filter.", "Check the drippers."]}
+    assert validate(json.dumps(blockage), "irrigation_blockage", READINGS)
+
+
 def test_personal_data_in_a_reply_is_rejected():
     assert rejected(summary="Contact the grower at grower@example.com.") == "PERSONAL_DATA"
 

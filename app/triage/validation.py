@@ -27,6 +27,10 @@ UNSAFE = (
     re.compile(r"\b(mix|combine|pour)\w*\b.{0,30}\bacid\b.{0,30}\b(bleach|chlor|hypochlor)", re.I),
 )
 
+# Faults where the technician works on powered equipment.
+NEEDS_ISOLATION = {"pump_failure", "ventilation_failure"}
+ISOLATION = re.compile(r"\b(isolat|lock(ed)?[ -]?out|(switch|turn)(ed)? off|disconnect|de-?energi[sz])", re.I)
+
 
 class NoteRejected(Exception):
     def __init__(self, code):
@@ -92,6 +96,8 @@ def validate(raw_text, fault_type, readings, masked_note=""):
         raise NoteRejected("PERSONAL_DATA")
     if any(pattern.search(text) for pattern in UNSAFE):
         raise NoteRejected("UNSAFE_INSTRUCTION")
+    if fault_type in NEEDS_ISOLATION and not ISOLATION.search(note["firstChecks"][0]):
+        raise NoteRejected("NO_ISOLATION_STEP")
     return {
         "summary": note["summary"].strip(),
         "evidence": [item.strip() for item in note["evidence"]],
